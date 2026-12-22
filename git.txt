@@ -1,0 +1,6 @@
+alias gs='git status'
+alias gpull='git pull'
+alias ga='git add -A'
+alias gc='git commit -m'
+alias gpush='git push'
+alias clr='clear'
