@@ -49,9 +49,11 @@ kernel = cv2.getStructuringElement(
 
 
 # 거리 임계값 (픽셀)
-SAFE_DISTANCE = 150
+SAFE_DISTANCE = 200
 WARNING_DISTANCE = 80
 
+#화면 색상용(반투명) 0.0 <= x <= 1.0
+TINT_ALPHA = 0.25
 
 while True:
 
@@ -68,6 +70,9 @@ while True:
     ball_frame = frame.copy()
 
     h, w = frame.shape[:2]
+
+    #화면 색상 초기화 변수
+    screen_tint_color = None
 
     # MediaPipe 손 검출
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -94,9 +99,9 @@ while True:
             for p in hand
         ]
 
-        # # 손가락 끝 좌표
-        # for tip_idx in finger_tips:
-        #     hand_points.append(points[tip_idx])
+        # 손가락 끝 좌표
+        for tip_idx in finger_tips:
+            hand_points.append(points[tip_idx])
 
         # Landmark 연결선
         for c in connections:
@@ -114,7 +119,7 @@ while True:
     frame_lab = cv2.cvtColor(frame_blur, cv2.COLOR_BGR2LAB)
 
     mask = cv2.inRange(frame_lab, green_lower, green_upper)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPENkernel, iterations=2)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=2)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=3)
 
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -145,12 +150,10 @@ while True:
 
                 # 공 표면까지의 거리
                 surface_distance = max(0, center_distance - radius)
-
                 distances.append(surface_distance)
 
             # 가장 가까운 손가락 선택
             min_idx = np.argmin(distances)
-
             min_distance = distances[min_idx]
             nearest_point = hand_points[min_idx]
 
@@ -183,6 +186,12 @@ while True:
     else:
 
         cv2.putText(frame, "NO BALL DETECTED", (20, 110), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
+
+
+    #화면 색상 변경
+    if screen_tint_color is not None:
+        overlay = np.full(frame.shape, screen_tint_color, dtype = np.unit8)
+        frame = cv2.addweighted(frame, 1 - TINT_ALPHA, overlay, TINT_ALPHA,0)
 
     # 화면 출력
     cv2.imshow("Object Detection_mask", mask)
