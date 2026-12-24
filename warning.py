@@ -199,7 +199,9 @@ while True:
         frame = cv2.addWeighted(frame, 1 - TINT_ALPHA, overlay, TINT_ALPHA,0)
 
     # 화면 출력
+    #공 확인용
     cv2.imshow("Object Detection_mask", mask)
+
     cv2.imshow("MediaPipe Hand & Ball Detection", frame)
 
 
