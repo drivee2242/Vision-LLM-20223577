@@ -170,6 +170,9 @@ while True:
                 status = "SAFE"
                 color = (0, 255, 0)
 
+
+            screen_tint_color = color
+            
             # 손과 공 연결선
             cv2.line(frame, nearest_point, ball_center, color, 2 )
 
@@ -190,7 +193,7 @@ while True:
 
     #화면 색상 변경
     if screen_tint_color is not None:
-        overlay = np.full(frame.shape, screen_tint_color, dtype = np.unit8)
+        overlay = np.full(frame.shape, screen_tint_color, dtype = np.uint8)
         frame = cv2.addweighted(frame, 1 - TINT_ALPHA, overlay, TINT_ALPHA,0)
 
     # 화면 출력
