@@ -1,3 +1,4 @@
+
 import cv2
 import numpy as np
 import mediapipe as mp
@@ -5,11 +6,20 @@ from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
 
-base_option = python.BaseOptions(model_asset_path="src/models/MediaPipe/hand_landmarker.task")  # 모델 경로 지정하는 옵션
-options = vision.HandLandmarkerOptions(base_options=base_option, num_hands=2)                   # 모델 경로와 최대 손 개수 지정
-hand_detector = vision.HandLandmarker.create_from_options(options)                              # 해당 옵션으로 손 검출하는 객체 생성
-connections = vision.HandLandmarksConnections.HAND_CONNECTIONS                                  # 각 landmark를 잇는 연결선 정보
-finger_tips = (4, 8, 12, 16, 20)                                                                # 손가락 끝 landmark의 index
+base_option = python.BaseOptions(
+    model_asset_path="src/models/MediaPipe/hand_landmarker.task"
+)
+
+options = vision.HandLandmarkerOptions(
+    base_options=base_option,
+    num_hands=2
+)
+
+hand_detector = vision.HandLandmarker.create_from_options(options)
+
+connections = mp.tasks.vision.HandLandmarksConnections.HAND_CONNECTIONS
+finger_tips = (4, 8, 12, 16, 20)
+
 
 pipeline = (
     "nvarguscamerasrc sensor-id=0 ! "
@@ -22,77 +32,291 @@ pipeline = (
     "appsink drop=true max-buffers=1 sync=false"
 )
 
-#초록색(LAB) 범위
+
+# 초록색(LAB) 범위
 green_lower = np.array([30, 60, 90], dtype=np.uint8)
 green_upper = np.array([30, 60, 90], dtype=np.uint8)
 
+
+# 거리별 경고 기준 (픽셀)
+SAFE_DISTANCE = 150
+WARNING_DISTANCE = 80
+
+
 cap = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
-kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+
+kernel = cv2.getStructuringElement(
+    cv2.MORPH_ELLIPSE,
+    (5, 5)
+)
+
 
 while True:
+
     ret, frame = cap.read()
 
     if not ret:
         break
+
     if cv2.waitKey(1) & 0xFF == ord("q"):
         break
 
-    # 이미지 좌우 반전 및 RGB로 색공간 변환 (전처리)
+    # 이미지 좌우 반전 및 RGB 변환
     frame = cv2.flip(frame, 0)
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
-    # 프레임 내 손 탐지
-    result = hand_detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+    h, w = frame.shape[:2]
 
-    # 화면 좌측 상단에 텍스트 생성 (손 개수, 왼손/오른손/양손 여부)
-    labels = ["Left" if h[0].category_name == "Right" else "Right" for h in result.handedness]
-    cv2.putText(frame, f"Hands: {len(result.hand_landmarks)}", (20,35), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0,255,255), 2)
-    cv2.putText(frame, " / ".join(labels), (20,70), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0,255,255), 2)
+    # 손 탐지
+    result = hand_detector.detect(
+        mp.Image(
+            image_format=mp.ImageFormat.SRGB,
+            data=rgb
+        )
+    )
 
-    # 탐지 결과의 각 손마다 선과 점 그리기
+    # 손 개수 및 좌우 표시
+    labels = [
+        "Left" if hand[0].category_name == "Right" else "Right"
+        for hand in result.handedness
+    ]
+
+    cv2.putText(
+        frame,
+        f"Hands: {len(result.hand_landmarks)}",
+        (20, 35),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.8,
+        (0, 255, 255),
+        2
+    )
+
+    cv2.putText(
+        frame,
+        " / ".join(labels),
+        (20, 70),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.8,
+        (0, 255, 255),
+        2
+    )
+
+    # 손가락 끝 좌표 저장
+    hand_points = []
+
+    # 각 손의 Landmark 표시
     for hand in result.hand_landmarks:
-        h, w = frame.shape[:2]  # 프레임 높이와 너비
-        points = [(int(p.x * w), int(p.y * h)) for p in hand]  # 프레임 높이와 너비 길이 기준 각 landmark 좌표
 
-        # landmark를 연결하는 선 (skeleton) 그리기
+        points = [
+            (int(p.x * w), int(p.y * h))
+            for p in hand
+        ]
+
+        # 손가락 끝 좌표 저장
+        for tip_idx in finger_tips:
+            hand_points.append(points[tip_idx])
+
+        # Landmark 연결선
         for c in connections:
-            cv2.line(frame, points[c.start], points[c.end], (0,255,0), 2)
+            cv2.line(
+                frame,
+                points[c.start],
+                points[c.end],
+                (0, 255, 0),
+                2
+            )
 
-        # 각 관절 (landmark)에 점 그리기 (손가락 끝은 빨간 점, 그 외에는 파란 점)
+        # Landmark 점 표시
         for i, point in enumerate(points):
-            color = (0,0,255) if i in finger_tips else (255,0,0)
-            cv2.circle(frame, point, 6 if i in finger_tips else 4, color, -1)
 
-    # TODO: 각 프레임 이미지를 전처리
-    frame_blur = cv2.GaussianBlur(frame, (7, 7), 0)
-    frame_lab = cv2.cvtColor(frame_blur, cv2.COLOR_BGR2LAB)
-    
-    # TODO: Color Segmentation으로 Binary Mask 생성
-    mask = cv2.inRange(frame_lab, green_lower, green_upper)
-    
-    # TODO: Morphological Operation을 적용하여 객체 영역 추출
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=2)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=3)
-    
-    contours,_ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    
-    # TODO: 객체의 중심과 반지름을 구해 프레임 위에 overlay
+            color = (0, 0, 255) if i in finger_tips else (255, 0, 0)
+
+            cv2.circle(
+                frame,
+                point,
+                6 if i in finger_tips else 4,
+                color,
+                -1
+            )
+
+    # 이미지 전처리
+    frame_blur = cv2.GaussianBlur(
+        frame,
+        (7, 7),
+        0
+    )
+
+    frame_lab = cv2.cvtColor(
+        frame_blur,
+        cv2.COLOR_BGR2LAB
+    )
+
+    # Color Segmentation
+    mask = cv2.inRange(
+        frame_lab,
+        green_lower,
+        green_upper
+    )
+
+    # Morphological Operation
+    mask = cv2.morphologyEx(
+        mask,
+        cv2.MORPH_OPEN,
+        kernel,
+        iterations=2
+    )
+
+    mask = cv2.morphologyEx(
+        mask,
+        cv2.MORPH_CLOSE,
+        kernel,
+        iterations=3
+    )
+
+    # Contour 추출
+    contours, _ = cv2.findContours(
+        mask,
+        cv2.RETR_EXTERNAL,
+        cv2.CHAIN_APPROX_SIMPLE
+    )
+
+    # 공 검출
     if len(contours) > 0:
-        largest_contour = max(contours, key=cv2.contourArea)
-    
-        (x, y), radius = cv2.minEnclosingCircle(largest_contour)
-        center_circle = (int(x), int(y))
-        radius = int(radius)
-    
-        #파란원
-        cv2.circle(frame, center_circle, int(radius), (255, 0, 0), 2)
-        cv2.circle(frame, center_circle, 5, (255, 0, 0), -1)
 
-    cv2.imshow("MediaPipe Hand & ball Detection", frame)
+        largest_contour = max(
+            contours,
+            key=cv2.contourArea
+        )
 
+        # 작은 노이즈 제거
+        if cv2.contourArea(largest_contour) > 100:
 
+            (x, y), radius = cv2.minEnclosingCircle(
+                largest_contour
+            )
 
-        
+            ball_center = (int(x), int(y))
+            radius = int(radius)
+
+            # 초록색 공 표시
+            cv2.circle(
+                frame,
+                ball_center,
+                radius,
+                (255, 0, 0),
+                2
+            )
+
+            cv2.circle(
+                frame,
+                ball_center,
+                5,
+                (255, 0, 0),
+                -1
+            )
+
+            # 손가락과 공 사이 거리 측정
+            if len(hand_points) > 0:
+
+                distances = []
+
+                for point in hand_points:
+
+                    center_distance = np.linalg.norm(
+                        np.array(ball_center) - np.array(point)
+                    )
+
+                    # 공 중심 거리에서 공 반지름 차감
+                    surface_distance = max(
+                        0,
+                        center_distance - radius
+                    )
+
+                    distances.append(surface_distance)
+
+                # 가장 가까운 손가락 선택
+                min_idx = np.argmin(distances)
+
+                min_distance = distances[min_idx]
+                nearest_point = hand_points[min_idx]
+
+                # 상태 판정
+                if min_distance <= WARNING_DISTANCE:
+
+                    status = "STOP"
+                    color = (0, 0, 255)
+
+                elif min_distance <= SAFE_DISTANCE:
+
+                    status = "WARNING"
+                    color = (0, 255, 255)
+
+                else:
+
+                    status = "SAFE"
+                    color = (0, 255, 0)
+
+                # 손가락과 공 표면을 잇는 선
+                cv2.line(
+                    frame,
+                    nearest_point,
+                    ball_center,
+                    color,
+                    2
+                )
+
+                # 상태 출력
+                cv2.putText(
+                    frame,
+                    f"STATUS: {status}",
+                    (20, 110),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    1.0,
+                    color,
+                    3
+                )
+
+                # 거리 출력
+                cv2.putText(
+                    frame,
+                    f"Distance: {min_distance:.1f} px",
+                    (20, 150),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.8,
+                    color,
+                    2
+                )
+
+            else:
+
+                cv2.putText(
+                    frame,
+                    "STATUS: NO HAND",
+                    (20, 110),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    1.0,
+                    (0, 255, 255),
+                    2
+                )
+
+    else:
+
+        cv2.putText(
+            frame,
+            "NO BALL DETECTED",
+            (20, 110),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (0, 0, 255),
+            2
+        )
+
+    # 화면 출력
+    cv2.imshow(
+        "MediaPipe Hand & Ball Detection",
+        frame
+    )
+
 
 hand_detector.close()
 cap.release()
