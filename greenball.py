@@ -1,5 +1,5 @@
 import cv2
-import numpy as np
+
 
 pipeline = (
     "nvarguscamerasrc sensor-id=0 ! "
@@ -50,8 +50,8 @@ while True:
         radius = int(radius)
 
         #파란원
-        cv2.circle(frame, center_circle, int(radius), (0, 0, 0), 2)
-        cv2.circle(frame, center_circle, 5, (0, 0, 0), -1)
+        cv2.circle(frame, center_circle, int(radius), (255, 0, 0), 2)
+        cv2.circle(frame, center_circle, 5, (255, 0, 0), -1)
 
 
     cv2.imshow("Object Detection_mask", mask)
