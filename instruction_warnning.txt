@@ -1,0 +1,61 @@
+warning.py 설명서 
+by. NVIDIA, Jetson Orin Nano Developer Kit
+
+특정 물체에 대하여 접근 탐지시 안전상태 확인장비
+
+
+프로젝트 설명 
+사람과 특정 물체의 거리를 측정해 거리가 가까워지면 
+각각 정해둔 거리마다 안전, 경고, 위험을 각각 표시
+안전 상태에선 화면의 색이 달라지지는 않으나 경고에선 노란색, 위험에선 화면을 빨간색으로 나타냄 
+
+
+예상 활용처 
+공장 및 건설현장, 물류 센터등 접근 하면 안되는 장비가 즐비한곳
+인파가 많이 몰리면 위험한 곳, 접근 금지 지역 
+압착사고 및 추락 사고에 취약한 현장(옥상, 건설현장) 
+
+
+
+현재 
+
+하드웨어
+NVIDIA, Jetson Orin Nano Developer Kit
+
+OS
+VERSION_ID="22.04"
+VERSION="22.04.5 LTS (Jammy Jellyfish)"
+VERSION_CODENAME=jammy
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=jammy
+
+소프트 웨어(Programe)
+Python 3.10.12
+
+
+제한사항
+
+객체 한정 
+손-초록공 간의 거리 탐지및 특정 거리 간 안전, 경고, 위험을 표시함
+
+하드웨어
+파워선 필요, 커버 없음
+
+
+
+발전 가능 요소
+
+I. 객체의 범위 발전 
+손을 신체 전체로, 초록공을 특정 장비등으로 확대
+
+II. 휴대성 증대
+하드웨어에 배터리(근무시간 정도 OR 좀더) 커버 등등을 달아 휴대 가능성을 높게 함
+
+III. 사용처 확대
+물체, 사람, 특정위치 등을 경고의 좌표로 둔다면 위에서 설명한 현장들에서 사용 가능 기대
+
